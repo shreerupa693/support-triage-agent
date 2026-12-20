@@ -1,0 +1,12 @@
+langgraph==0.2.60
+langchain-core==0.3.28
+langchain-community==0.3.13
+langchain-groq==0.2.2
+langchain-chroma==0.1.4
+langchain-huggingface==0.1.2
+sentence-transformers==3.3.1
+fastapi==0.115.6
+uvicorn==0.34.0
+pydantic==2.10.4
+streamlit==1.41.1
+python-dotenv==1.0.1
