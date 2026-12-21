@@ -73,7 +73,7 @@ def classify_node(state: AgentState) -> dict:
 def context_node(state: AgentState) -> dict:
     # Fetch customer & order history from SQLite
     customer_info = lookup_customer_and_order.invoke({
-        "email": state["customer_email"],
+        "customer_id": state["customer_email"],
         "order_id": state.get("order_id") or "",
     })
     # Retrieve relevant policy rules via scikit-learn TF-IDF
