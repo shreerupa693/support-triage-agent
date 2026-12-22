@@ -114,7 +114,7 @@ def decide_node(state: AgentState) -> dict:
 
 # 7. Conditional Router: Decide whether to execute automatically or pause for human approval
 def route_after_decision(state: AgentState) -> str:
-    action = state.get("recommended_action")")
+    action = state.get("recommended_action")
     amount = state.get("refund_amount") or 0.0
 
     # Guardrail: Refunds over $50 or explicit escalations require human review
