@@ -44,7 +44,7 @@ class AgentState(TypedDict):
     customer_data: Optional[str]
     policy_context: Optional[str]
     # Populated by Node 3 (decide_node)
-    action_type: Optional[str]
+    recommended_action: Optional[str]
     reasoning: Optional[str]
     refund_amount: Optional[float]
     draft_response: Optional[str]
@@ -105,7 +105,7 @@ def decide_node(state: AgentState) -> dict:
     """
     decision: ActionDecision = decision_llm.invoke(prompt)
     return {
-        "action_type": decision.action_type,
+        "recommended_action": decision.recommended_action,
         "reasoning": decision.reasoning,
         "refund_amount": decision.refund_amount,
         "draft_response": decision.draft_response,
@@ -114,7 +114,7 @@ def decide_node(state: AgentState) -> dict:
 
 # 7. Conditional Router: Decide whether to execute automatically or pause for human approval
 def route_after_decision(state: AgentState) -> str:
-    action = state.get("action_type")
+    action = state.get("recommended_action")")
     amount = state.get("refund_amount") or 0.0
 
     # Guardrail: Refunds over $50 or explicit escalations require human review
@@ -125,7 +125,7 @@ def route_after_decision(state: AgentState) -> str:
 
 # 8. Node 4A: Autonomous Tool Execution
 def execute_node(state: AgentState) -> dict:
-    action = state.get("action_type")
+    action = state.get("recommended_action")
 
     if action == "refund":
         res = execute_refund.invoke({
