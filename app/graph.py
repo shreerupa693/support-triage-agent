@@ -107,8 +107,8 @@ def decide_node(state: AgentState) -> dict:
     return {
         "recommended_action": decision.recommended_action,
         "reasoning": decision.reasoning,
-        "refund_amount": getattr(decision,"refund_amount",0.0)
-        "draft_response": decision.draft_response,
+        "refund_amount": getattr(decision,"refund_amount",0.0),
+        "draft_response": decision.draft_response
     }
 
 
