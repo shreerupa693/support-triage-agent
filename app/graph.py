@@ -103,11 +103,11 @@ def decide_node(state: AgentState) -> dict:
     Urgency: {state['urgency']}
     Message: {state['ticket_text']}
     """
-    decision: ActionDecision = decision_llm.invoke(prompt)
+    decision:recommended_action = decision_llm.invoke(prompt)
     return {
         "recommended_action": decision.recommended_action,
         "reasoning": decision.reasoning,
-        "refund_amount": decision.refund_amount,
+        "refund_amount": getattr(decision,"refund_amount",0.0)
         "draft_response": decision.draft_response,
     }
 
@@ -131,7 +131,7 @@ def execute_node(state: AgentState) -> dict:
         res = execute_refund.invoke({
             "order_id":decision.get("order_id"),
          
-            "amount":decision.get("refund_amount", 0.0),
+            "amount":getattr("decision,refund_amount", 0.0),
             "reason":decision.get("reason", "Approved per support policy"),
         })
     elif action == "engineering_ticket":
