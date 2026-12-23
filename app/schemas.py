@@ -33,3 +33,5 @@ class ActionDecision(BaseModel):
     draft_reply: str = Field(
         description="Polite, clear response message to send to the customer."
     )
+    
+    draft_response: str = Field(description="The final polite message to send to the customer")
