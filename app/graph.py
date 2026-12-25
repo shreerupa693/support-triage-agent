@@ -103,7 +103,7 @@ def decide_node(state: AgentState) -> dict:
     Urgency: {state['urgency']}
     Message: {state['ticket_text']}
     """
-    decision ActionDecision = decision_llm.invoke(prompt)
+    decision: ActionDecision = decision_llm.invoke(prompt)
     return {
         "recommended_action": decision.recommended_action,
         "reasoning": decision.reasoning,
