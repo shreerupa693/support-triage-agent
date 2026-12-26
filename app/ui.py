@@ -5,7 +5,7 @@ import sqlite3
 import pandas as pd
 import streamlit as st
 
-# Ensure root project directory is importable on Streamlit Cloud
+# Ensure root project directory is importable locally and on Streamlit Cloud
 ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 if ROOT_DIR not in sys.path:
     sys.path.append(ROOT_DIR)
@@ -18,179 +18,255 @@ if "GROQ_API_KEY" in st.secrets and not os.getenv("GROQ_API_KEY"):
 
 DB_PATH = os.path.join(ROOT_DIR, "support.db")
 
-def ensure_db_ready():
+
+def ensure_db_ready() -> None:
     if not os.path.exists(DB_PATH):
         try:
             from app import database
+
             for fn_name in ("init_db", "setup_database", "create_tables", "seed_db"):
                 if hasattr(database, fn_name):
                     getattr(database, fn_name)()
-        except Exception as e:
-            st.sidebar.warning(f"DB init notice: {e}")
+        except Exception as exc:
+            st.sidebar.warning(f"DB init notice: {exc}")
+
 
 ensure_db_ready()
 
 st.set_page_config(
     page_title="Support Ticket Triage & Action Agent",
-    page_icon="🤖",
+    page_icon="🛡️",
     layout="wide",
 )
 
-st.title("🤖 Support Ticket Triage & Action Agent")
-st.caption("Autonomous triage, policy RAG, and backend action execution powered by Groq + LangGraph")
+st.markdown(
+    """
+    <style>
+        .block-container { padding-top: 1.4rem; padding-bottom: 2rem; }
+        .hero-card {
+            background: linear-gradient(135deg, #0f172a 0%, #1e293b 60%, #1d4ed8 100%);
+            border: 1px solid rgba(148, 163, 184, 0.25);
+            border-radius: 16px;
+            padding: 1.25rem 1.5rem;
+            color: #f8fafc;
+            margin-bottom: 1rem;
+        }
+        .hero-title { font-size: 1.55rem; font-weight: 700; margin: 0 0 0.25rem 0; }
+        .hero-sub { color: #cbd5e1; font-size: 0.95rem; margin: 0; }
+        .pill {
+            display: inline-block;
+            padding: 0.2rem 0.65rem;
+            border-radius: 999px;
+            font-size: 0.78rem;
+            font-weight: 600;
+            margin-right: 0.4rem;
+            margin-top: 0.5rem;
+            background: rgba(255, 255, 255, 0.12);
+            color: #e2e8f0;
+        }
+        div[data-testid="stMetric"] {
+            background: #0f172a;
+            border: 1px solid #334155;
+            border-radius: 12px;
+            padding: 0.75rem 0.9rem;
+        }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
+
+st.markdown(
+    """
+    <div class="hero-card">
+        <div class="hero-title">Support Ticket Triage &amp; Action Agent</div>
+        <div class="hero-sub">
+            Autonomous LangGraph triage, SQLite order verification, TF-IDF policy RAG,
+            human-in-the-loop approval gates, and audit traces.
+        </div>
+        <span class="pill">Groq + LangGraph</span>
+        <span class="pill">Policy RAG</span>
+        <span class="pill">HITL Guardrail</span>
+        <span class="pill">SQLite Audit</span>
+    </div>
+    """,
+    unsafe_allow_html=True,
+)
+
+PRESETS = {
+    "Custom Input": (
+        "shreerupa693@gmail.com",
+        "",
+        "",
+    ),
+    "Refund Request (Damaged Item)": (
+        "alice@example.com",
+        "ORD-101",
+        "My headphones arrived yesterday with a cracked earcup. I would like a full refund please.",
+    ),
+    "Technical Bug Report": (
+        "bob@example.com",
+        "ORD-102",
+        "The mobile app crashes immediately with Error 502 whenever I try to open settings.",
+    ),
+    "High-Value / Escalation Case": (
+        "charlie@example.com",
+        "ORD-105",
+        "I was billed twice for our enterprise subscription and need an immediate ₹12,000 refund.",
+    ),
+    "General Policy Query": (
+        "dana@example.com",
+        "",
+        "What is your return policy for damaged electronics?",
+    ),
+}
 
 with st.sidebar:
     st.header("System Status")
     if os.getenv("GROQ_API_KEY"):
-        st.success("LangGraph Engine: Online (Cloud Direct)")
+        st.success("LangGraph Engine: Online")
     else:
         st.error("GROQ_API_KEY Missing")
-        st.info("Add `GROQ_API_KEY` in Streamlit App Settings → Secrets.")
+        st.info("Add `GROQ_API_KEY` in `.env` or Streamlit Secrets.")
 
     st.divider()
     st.subheader("Quick Sample Presets")
-    preset = st.selectbox(
-        "Load a test scenario:",
-        [
-            "Custom Input",
-            "Refund Request (Damaged Item)",
-            "Technical Bug Report",
-            "High-Value / Escalation Case",
-        ],
-    )
+    preset = st.selectbox("Load a test scenario:", list(PRESETS.keys()))
+    default_email, default_order, default_text = PRESETS[preset]
 
-default_email = "alice@example.com"
-default_order = "ORD-101"
-default_text = ""
-
-if preset == "Refund Request (Damaged Item)":
-    default_email = "alice@example.com"
-    default_order = "ORD-101"
-    default_text = "My headphones arrived yesterday with a cracked earcup. I would like a full refund please."
-elif preset == "Technical Bug Report":
-    default_email = "bob@example.com"
-    default_order = ""
-    default_text = "The mobile app crashes immediately with Error 502 whenever I try to export my monthly invoice PDF."
-elif preset == "High-Value / Escalation Case":
-    default_email = "charlie@example.com"
-    default_order = "ORD-105"
-    default_text = "I was billed $1,200 twice for our enterprise subscription and our legal team needs this resolved immediately."
-
-tab_triage, tab_db = st.tabs(["📩 Triage Workspace", "🗄️ Live Database Inspector"])
+tab_triage, tab_db = st.tabs(["Triage Workspace", "Live Database Inspector"])
 
 with tab_triage:
-    col_form, col_result = st.columns([1, 1.3], gap="large")
+    col_form, col_result = st.columns([1, 1.35], gap="large")
 
     with col_form:
         st.subheader("Submit Support Ticket")
         with st.form("ticket_form"):
-            ticket_id = st.text_input("Ticket ID (Optional)", placeholder="Auto-generated if left blank")
+            ticket_id = st.text_input(
+                "Ticket ID (Optional)",
+                placeholder="Auto-generated if left blank",
+            )
             customer_email = st.text_input("Customer Email *", value=default_email)
             order_id = st.text_input("Order ID (Optional)", value=default_order)
-            ticket_text = st.text_area("Ticket Message *", value=default_text, height=160)
-            submitted = st.form_submit_button("Run Triage Agent", type="primary", use_container_width=True)
+            ticket_text = st.text_area(
+                "Ticket Message *",
+                value=default_text,
+                height=165,
+            )
+            submitted = st.form_submit_button(
+                "Run Triage Agent",
+                type="primary",
+                use_container_width=True,
+            )
 
     with col_result:
         st.subheader("Agent Analysis & Execution")
-        if submitted:
-            if not customer_email.strip() or len(ticket_text.strip()) < 5:
-                st.warning("Please enter a valid customer email and a message of at least 5 characters.")
-            else:
-                final_ticket_id = ticket_id.strip() or f"TKT-{uuid.uuid4().hex[:6].upper()}"
-                initial_state = {
-                    "ticket_id": final_ticket_id,
-                    "customer_email": customer_email.strip(),
-                    "order_id": order_id.strip() or None,
-                    "ticket_text": ticket_text.strip(),
-                    "trace_logs": [],
-                }
 
-                with st.spinner("Running LangGraph triage workflow..."):
-                    try:
-                        raw_result = triage_agent.invoke(initial_state)
-
-                        # Normalize Pydantic objects to dicts if needed
-                        classification = raw_result.get("classification") or raw_result.get("triage") or {}
-                        if hasattr(classification, "model_dump"):
-                            classification = classification.model_dump()
-
-                        decision = raw_result.get("decision") or raw_result.get("action_decision") or {}
-                        if hasattr(decision, "model_dump"):
-                            decision = decision.model_dump()
-
-                        action_label = (
-                            decision.get("recommended_action")
-                            or decision.get("action_type")
-                            or "N/A"
-                        )
-
-                        c1, c2, c3 = st.columns(3)
-                        c1.metric("Category", str(classification.get("category", "N/A")).title())
-                        c2.metric("Urgency", str(classification.get("urgency", "N/A")).upper())
-                        c3.metric("Action", str(action_label).replace("_", " ").title())
-
-                        if raw_result.get("execution_result"):
-                            st.info(f"**System Action Executed:** {raw_result['execution_result']}")
-
-                        reply_text = (
-                            raw_result.get("final_response")
-                            or decision.get("draft_reply")
-                            or "No response generated."
-                        )
-                        st.markdown("#### ✉️ Customer Reply Draft")
-                        st.success(reply_text)
-
-                        with st.expander("🔍 Agent Execution Trace Logs", expanded=True):
-                            logs = raw_result.get("trace_logs", [])
-                            if logs:
-                                for step in logs:
-                                    st.code(step, language="text")
-                            else:
-                                st.write("Workflow completed cleanly.")
-
-                        with st.expander("📚 Retrieved DB & Policy Context"):
-                            st.markdown("**Customer & Order DB Record:**")
-                            st.text(str(raw_result.get("db_context") or raw_result.get("customer_context") or "N/A"))
-                            st.markdown("**Matched Support Policies (TF-IDF):**")
-                            st.markdown(str(raw_result.get("policy_context") or "N/A"))
-
-                        with st.expander("🧾 Raw Structured JSON Output"):
-                            st.json({
-                                "ticket_id": final_ticket_id,
-                                "classification": classification,
-                                "decision": decision,
-                                "execution_result": raw_result.get("execution_result"),
-                                "final_response": reply_text,
-                            })
-                    except Exception as err:
-                        st.error(f"Agent execution error: {err}")
+        if not submitted:
+            st.info(
+                "Pick a preset on the left or enter a ticket, then click **Run Triage Agent**."
+            )
+        elif not customer_email.strip() or len(ticket_text.strip()) < 5:
+            st.warning("Please enter a valid customer email and a message of at least 5 characters.")
         else:
-            st.info("Fill out the ticket form on the left and click **Run Triage Agent** to see the workflow in action.")
+            final_ticket_id = ticket_id.strip() or f"TKT-{uuid.uuid4().hex[:6].upper()}"
+            initial_state = {
+                "ticket_id": final_ticket_id,
+                "customer_email": customer_email.strip(),
+                "order_id": order_id.strip() or None,
+                "ticket_text": ticket_text.strip(),
+                "trace_logs": [],
+            }
+
+            with st.spinner("Running LangGraph triage workflow..."):
+                try:
+                    raw_result = triage_agent.invoke(initial_state)
+
+                    category = raw_result.get("category") or "MISSING"
+                    urgency = raw_result.get("urgency") or "MISSING"
+                    action = raw_result.get("recommended_action") or "MISSING"
+                    execution_result = raw_result.get("execution_result") or "MISSING"
+                    reply_text = (
+                        raw_result.get("draft_response")
+                        or raw_result.get("final_response")
+                        or "MISSING"
+                    )
+                    needs_approval = bool(raw_result.get("requires_human_approval", False))
+
+                    if needs_approval:
+                        st.warning(
+                            "Human-in-the-Loop Gate Triggered: Action paused for manual approval."
+                        )
+
+                    m1, m2, m3 = st.columns(3)
+                    m1.metric("Category", str(category).title())
+                    m2.metric("Urgency", str(urgency).upper())
+                    m3.metric("Action", str(action).replace("_", " ").title())
+
+                    st.info(f"**System Action Executed:** {execution_result}")
+
+                    st.markdown("#### Customer Reply Draft")
+                    st.success(reply_text)
+
+                    with st.expander("Agent Execution Trace Logs", expanded=True):
+                        logs = raw_result.get("trace_logs") or []
+                        if logs:
+                            for idx, step in enumerate(logs, start=1):
+                                st.code(f"{idx}. {step}", language="text")
+                        else:
+                            st.caption("No trace_logs returned by graph nodes yet.")
+
+                    with st.expander("Retrieved DB & Policy Context"):
+                        st.markdown("**Customer & Order DB Record:**")
+                        db_context = (
+                            raw_result.get("customer_data")
+                            or raw_result.get("db_context")
+                            or "MISSING"
+                        )
+                        st.text(str(db_context))
+
+                        st.markdown("**Matched Support Policies (TF-IDF):**")
+                        st.markdown(str(raw_result.get("policy_context") or "MISSING"))
+
+                    with st.expander("Raw State Payload (Debug)", expanded=False):
+                        st.json(
+                            {
+                                "ticket_id": final_ticket_id,
+                                "category": category,
+                                "urgency": urgency,
+                                "order_id": raw_result.get("order_id"),
+                                "recommended_action": action,
+                                "refund_amount": raw_result.get("refund_amount", 0.0),
+                                "requires_human_approval": needs_approval,
+                                "execution_result": execution_result,
+                                "draft_response": reply_text,
+                            }
+                        )
+
+                except Exception as err:
+                    st.exception(err)
 
 with tab_db:
     st.subheader("Live SQLite Records (`support.db`)")
-    if st.button("🔄 Refresh Database Tables"):
+    if st.button("Refresh Database Tables"):
         st.rerun()
 
     if os.path.exists(DB_PATH):
         try:
             conn = sqlite3.connect(DB_PATH)
-            tables = pd.read_sql_query("SELECT name FROM sqlite_master WHERE type='table';", conn)["name"].tolist()
+            tables = pd.read_sql_query(
+                "SELECT name FROM sqlite_master WHERE type='table';", conn
+            )["name"].tolist()
 
-            st.markdown("#### Orders Table")
-            if "orders" in tables:
-                st.dataframe(pd.read_sql_query("SELECT * FROM orders", conn), use_container_width=True)
-            else:
-                st.write("No `orders` table found.")
-
-            st.markdown("#### Engineering Tickets Table")
-            if "engineering_tickets" in tables:
-                st.dataframe(pd.read_sql_query("SELECT * FROM engineering_tickets", conn), use_container_width=True)
-            else:
-                st.write("No `engineering_tickets` table found.")
+            for table_name in ("orders", "support_tickets", "engineering_tickets"):
+                st.markdown(f"#### `{table_name}`")
+                if table_name in tables:
+                    df = pd.read_sql_query(f"SELECT * FROM {table_name}", conn)
+                    st.dataframe(df, use_container_width=True)
+                else:
+                    st.caption(f"No `{table_name}` table found.")
 
             conn.close()
         except Exception as db_err:
             st.error(f"Database read error: {db_err}")
     else:
-        st.warning("`support.db` not found yet. Submit a ticket or run `app/database.py` to initialize it.")
+        st.warning("`support.db` not found yet. Submit a ticket or initialize the DB.")

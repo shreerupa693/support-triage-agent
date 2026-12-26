@@ -28,7 +28,25 @@ classifier_llm = llm.with_structured_output(TriageClassification)
 decision_llm = llm.with_structured_output(ActionDecision)
 
 # Instantiate the local TF-IDF retriever
-retriever = query_policies("data/support_policies.md")
+def execute_node(state: AgentState) -> dict:
+    action = (state.get("recommended_action") or "").lower().strip()
+
+    if action == "refund":
+        res = execute_refund.invoke({
+            "order_id": state.get("order_id") or "",
+            "amount": state.get("refund_amount") or 0.0,
+            "reason": state.get("reasoning") or "Approved per support policy",
+        })
+    elif action == "engineering_ticket":
+        res = create_engineering_ticket.invoke({
+            "ticket_id": state["ticket_id"],
+            "summary": state["ticket_text"],
+            "urgency": state.get("urgency") or "medium",
+        })
+    else:
+        res = "No database action required; standard reply drafted."
+
+    return {"execution_result": res, "requires_human_approval": False}
 
 
 # 3. Define the Shared State (Memory passed between nodes)
