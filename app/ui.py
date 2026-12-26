@@ -70,6 +70,11 @@ st.markdown(
             border-radius: 12px;
             padding: 0.75rem 0.9rem;
         }
+        div[data-testid="stMetric"] label,
+        div[data-testid="stMetric"] [data-testid="stMetricValue"],
+        div[data-testid="stMetric"] [data-testid="stMetricDelta"] {
+            color: #f8fafc !important;
+        }
     </style>
     """,
     unsafe_allow_html=True,
@@ -166,7 +171,9 @@ with tab_triage:
                 "Pick a preset on the left or enter a ticket, then click **Run Triage Agent**."
             )
         elif not customer_email.strip() or len(ticket_text.strip()) < 5:
-            st.warning("Please enter a valid customer email and a message of at least 5 characters.")
+            st.warning(
+                "Please enter a valid customer email and a message of at least 5 characters."
+            )
         else:
             final_ticket_id = ticket_id.strip() or f"TKT-{uuid.uuid4().hex[:6].upper()}"
             initial_state = {
@@ -181,20 +188,37 @@ with tab_triage:
                 try:
                     raw_result = triage_agent.invoke(initial_state)
 
-                    category = raw_result.get("category") or "MISSING"
-                    urgency = raw_result.get("urgency") or "MISSING"
-                    action = raw_result.get("recommended_action") or "MISSING"
-                    execution_result = raw_result.get("execution_result") or "MISSING"
+                    category = raw_result.get("category") or "General"
+                    urgency = raw_result.get("urgency") or "Medium"
+                    action = (
+                        raw_result.get("recommended_action")
+                        or raw_result.get("action_type")
+                        or (
+                            "human_review"
+                            if raw_result.get("requires_human_approval")
+                            else "general_reply"
+                        )
+                    )
+                    execution_result = (
+                        raw_result.get("execution_result") or "No DB write executed."
+                    )
                     reply_text = (
                         raw_result.get("draft_response")
+                        or raw_result.get("draft_reply")
                         or raw_result.get("final_response")
-                        or "MISSING"
+                        or "No response generated."
                     )
-                    needs_approval = bool(raw_result.get("requires_human_approval", False))
+                    refund_amt = float(raw_result.get("refund_amount") or 0.0)
+                    needs_approval = bool(
+                        raw_result.get("requires_human_approval", False)
+                        or (action in {"refund", "auto_refund"} and refund_amt > 5000.0)
+                        or action in {"escalate", "human_approval_refund"}
+                    )
 
                     if needs_approval:
                         st.warning(
-                            "Human-in-the-Loop Gate Triggered: Action paused for manual approval."
+                            f"⚠️ Human-in-the-Loop Gate Triggered: Paused for manual approval "
+                            f"(Amount: ₹{refund_amt:,.0f})."
                         )
 
                     m1, m2, m3 = st.columns(3)
@@ -220,12 +244,14 @@ with tab_triage:
                         db_context = (
                             raw_result.get("customer_data")
                             or raw_result.get("db_context")
-                            or "MISSING"
+                            or "No DB context returned."
                         )
                         st.text(str(db_context))
 
                         st.markdown("**Matched Support Policies (TF-IDF):**")
-                        st.markdown(str(raw_result.get("policy_context") or "MISSING"))
+                        st.markdown(
+                            str(raw_result.get("policy_context") or "No policy context returned.")
+                        )
 
                     with st.expander("Raw State Payload (Debug)", expanded=False):
                         st.json(
@@ -235,7 +261,7 @@ with tab_triage:
                                 "urgency": urgency,
                                 "order_id": raw_result.get("order_id"),
                                 "recommended_action": action,
-                                "refund_amount": raw_result.get("refund_amount", 0.0),
+                                "refund_amount": refund_amt,
                                 "requires_human_approval": needs_approval,
                                 "execution_result": execution_result,
                                 "draft_response": reply_text,
@@ -247,25 +273,29 @@ with tab_triage:
 
 with tab_db:
     st.subheader("Live SQLite Records (`support.db`)")
+    if "db_refreshes" not in st.session_state:
+        st.session_state.db_refreshes = 0
+
     if st.button("Refresh Database Tables"):
-        st.rerun()
+        st.session_state.db_refreshes += 1
+
+    st.caption(f"Refreshes: {st.session_state.db_refreshes}")
 
     if os.path.exists(DB_PATH):
         try:
-            conn = sqlite3.connect(DB_PATH)
-            tables = pd.read_sql_query(
-                "SELECT name FROM sqlite_master WHERE type='table';", conn
-            )["name"].tolist()
+            with sqlite3.connect(DB_PATH) as conn:
+                tables = pd.read_sql_query(
+                    "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name;",
+                    conn,
+                )["name"].tolist()
 
-            for table_name in ("orders", "support_tickets", "engineering_tickets"):
-                st.markdown(f"#### `{table_name}`")
-                if table_name in tables:
+                if not tables:
+                    st.info("Connected to `support.db`, but no tables exist yet.")
+
+                for table_name in tables:
+                    st.markdown(f"#### `{table_name}`")
                     df = pd.read_sql_query(f"SELECT * FROM {table_name}", conn)
                     st.dataframe(df, use_container_width=True)
-                else:
-                    st.caption(f"No `{table_name}` table found.")
-
-            conn.close()
         except Exception as db_err:
             st.error(f"Database read error: {db_err}")
     else:
