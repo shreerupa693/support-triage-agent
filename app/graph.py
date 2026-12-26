@@ -7,6 +7,24 @@ from langchain_groq import ChatGroq
 from langgraph.graph import END, StateGraph
 
 from app.schemas import DecisionOutput, TriageOutput
+from pydantic import BaseModel, Field
+import app.schemas as schemas
+
+TriageOutput = getattr(schemas, "TriageOutput", None) or getattr(schemas, "ClassificationOutput", None)
+DecisionOutput = getattr(schemas, "DecisionOutput", None)
+
+if TriageOutput is None:
+    class TriageOutput(BaseModel):
+        category: str = "general"
+        urgency: str = "medium"
+
+if DecisionOutput is None:
+    class DecisionOutput(BaseModel):
+        recommended_action: str = "general_reply"
+        reasoning: str = ""
+        refund_amount: float = 0.0
+        draft_response: str = "Thank you for contacting support."
+        requires_human_approval: bool = FalseS
 
 # Optional helpers depending on how your repo modules are structured
 try:
