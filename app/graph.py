@@ -103,9 +103,8 @@ def _append_trace(state: AgentState, message: str) -> List[str]:
 
 
 def _get_llm(temperature: float = 0.0) -> ChatGroq:
-    model_name = os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile")
+    model_name = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
     return ChatGroq(model=model_name, temperature=temperature)
-
 
 def classify_node(state: AgentState) -> Dict[str, Any]:
     llm = _get_llm(temperature=0.0).with_structured_output(TriageOutput)
