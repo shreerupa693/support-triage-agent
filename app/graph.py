@@ -50,7 +50,7 @@ if DecisionOutput is None:
         reasoning: str = ""
         refund_amount: float = 0.0
         draft_response: str = "Thank you for contacting support."
-        requires_human_approval: bool = FalseS
+        requires_human_approval: bool = False
 
 # Optional helpers depending on how your repo modules are structured
 try:
